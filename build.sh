@@ -19,8 +19,15 @@ cat > "$APP/Contents/Info.plist" <<'PLIST'
     <key>LSUIElement</key><true/>
 </dict></plist>
 PLIST
-swiftc -O -target x86_64-apple-macosx13.0 \
-    -framework Cocoa -framework IOKit -framework ServiceManagement \
-    -o "$APP/Contents/MacOS/Caffeine" "$SRC_DIR/Sources/main.swift"
+# Universal binary: runs natively on both Apple Silicon and Intel.
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+for arch in arm64 x86_64; do
+    swiftc -O -target "$arch-apple-macosx13.0" \
+        -framework Cocoa -framework IOKit -framework ServiceManagement \
+        -o "$TMP/Caffeine-$arch" "$SRC_DIR/Sources/main.swift"
+done
+lipo -create "$TMP/Caffeine-arm64" "$TMP/Caffeine-x86_64" \
+    -output "$APP/Contents/MacOS/Caffeine"
 codesign --force --deep --sign - "$APP"
 echo "Built: $APP"
